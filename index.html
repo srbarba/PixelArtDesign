@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fichas para colorear</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 17px/1.4 system-ui, sans-serif; color: #35302f; background: #f8f7f3; }
+  main { margin: 0 auto; padding: 16px 20px 32px; }
+  #vistaColeccion { max-width: 960px; }
+  #vistaEditor { max-width: 600px; }
+  h1 { flex: 1; margin: 0; font-size: 26px; }
+  h2 { margin: 0 0 12px; font-size: 20px; }
+  input, select, button { font: inherit; color: inherit; min-height: 44px; max-width: 100%; }
+  select, input:not([type=range]) { padding: 0 10px; border: 1px solid #a89d9a; border-radius: 8px; background: #fff; }
+  button { padding: 0 16px; border: 0; border-radius: 8px; background: #e4dfdc; font-weight: 600; }
+  button:disabled { opacity: .4; }
+  .principal { background: #1f5fbf; color: #fff; }
+  .peligro { color: #a3231f; }
+  .barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+  #aviso { margin: 0; padding: 10px 20px; background: #a3231f; color: #fff; }
+
+  nav { display: grid; grid-template-columns: 1fr 1fr; max-width: 420px; margin: 16px auto 0; width: calc(100% - 40px); border-radius: 12px; overflow: hidden; background: #e4dfdc; }
+  nav a { padding: 10px; color: inherit; font-weight: 600; text-align: center; text-decoration: none; }
+  nav a[aria-current] { background: #6b5d5b; color: #fff; }
+  #vistaPaletas, #vistaPaleta { max-width: 600px; }
+  #listaPaletas { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  #listaPaletas a { display: block; padding: 14px; border: 1px solid #dedad5; border-radius: 8px; background: #fff; color: inherit; font-weight: 600; text-decoration: none; }
+  #listaPaletas div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  #listaPaletas i { width: 24px; height: 24px; border: 1px solid #0002; border-radius: 50%; }
+  #vistaPaleta .barra { flex-wrap: nowrap; }
+  #coloresPaleta { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .color { position: relative; height: 72px; }
+  .color input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 1px solid #a89d9a; border-radius: 8px; background: none; appearance: none; -webkit-appearance: none; overflow: hidden; }
+  .color input::-webkit-color-swatch-wrapper { padding: 0; }
+  .color input::-webkit-color-swatch { border: 0; }
+  .color button { position: absolute; top: 0; right: 0; width: 44px; padding: 0; background: radial-gradient(circle, #fff 0 13px, transparent 14px); color: #a3231f; font-size: 22px; }
+  .mas { position: relative; display: grid; place-items: center; font-weight: 600; }
+  .mas input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; }
+  .mas:focus-within { outline: 3px solid #35302f; }
+  #anadirColor { min-height: 48px; border-radius: 8px; background: #1f5fbf; color: #fff; }
+  #lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+  #lista button { position: relative; display: grid; gap: 8px; width: 100%; padding: 10px; border: 1px solid #dedad5; background: #fff; }
+  #lista svg { display: block; width: 100%; }
+  #lista span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #lista button[aria-pressed]::after { content: ''; position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 2px solid #6b5d5b; border-radius: 50%; background: #fff; line-height: 24px; }
+  #lista button[aria-pressed=true] { outline: 3px solid #1f5fbf; }
+  #lista button[aria-pressed=true]::after { content: '✓'; border-color: #fff; background: #1f5fbf; color: #fff; }
+  #barraSeleccion { position: sticky; bottom: 0; margin: 16px -20px 0; padding: 12px 20px; background: #f8f7f3; border-top: 1px solid #dedad5; }
+  #cuenta { flex: 1; }
+
+  .volver { width: 44px; padding: 10px; }
+  .nombre { flex: 1; min-width: 0; font-weight: 600; }
+  #vistaEditor .barra { flex-wrap: nowrap; }
+  .volver svg, #vistaEditor svg:not(#tablero) { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #acciones, #herramientas { display: grid; grid-template-columns: repeat(4, 1fr); margin: 12px 0; border-radius: 12px; overflow: hidden; background: #e4dfdc; }
+  #acciones button, #herramientas button, #acciones label { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 62px; padding: 0 4px; border-radius: 0; font-size: 14px; font-weight: 600; }
+  #herramientas button[aria-pressed=true] { background: #6b5d5b; color: #fff; }
+  #lado { min-height: 32px; padding: 0 2px; font-size: 16px; }
+  #panelReferencia input { flex: 1; min-width: 0; }
+  #tablero { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  #tablero.calco { background: #fff; }
+  #tablero.calco .vacia * { fill: none; stroke: #0005; }
+  #tablero.calco .vacia circle + circle { stroke: none; }
+  #paleta { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px 4px; justify-items: center; }
+  #ajustes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  #ajustes label { display: grid; gap: 2px; font-size: 14px; font-weight: 600; }
+  #ajustes select { width: 100%; font-size: 16px; }
+  #muestras { display: contents; }
+  #otroColor { width: 40px; height: 40px; border: 2px dashed #6b5d5b; border-radius: 50%; font-size: 24px; line-height: 1; }
+  #pistaColor { margin: 12px 0 0; }
+  #paleta button { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; background: radial-gradient(circle, #ffffff40 0 9px, transparent 10px) var(--c); }
+  #paleta button[aria-pressed=true] { outline: 3px solid #35302f; outline-offset: 2px; }
+
+  dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 14px; color: inherit; }
+  dialog::backdrop { background: #0007; }
+  dialog label { display: grid; gap: 4px; margin-bottom: 14px; font-weight: 600; }
+  dialog p { margin: 0 0 14px; }
+  dialog img { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 14px; }
+  .botones { display: grid; gap: 8px; }
+  #impresion { display: none; }
+  @media print {
+    body.imprimiendo { background: #fff; }
+    body.imprimiendo > * { display: none !important; }
+    body.imprimiendo > #impresion { display: block !important; }
+    .hoja { display: block; width: 100%; height: auto; break-inside: avoid; break-after: page; }
+    .hoja:last-child { break-after: auto; }
+  }
+</style>
+<style id="pagina"></style>
+</head>
+<body>
+<p id="aviso" role="alert" hidden></p>
+
+<nav hidden>
+  <a href="#/">Diseños</a>
+  <a href="#/paletas">Paletas</a>
+</nav>
+
+<main id="vistaColeccion" hidden>
+  <div class="barra">
+    <h1>Mis diseños</h1>
+    <button type="button" id="seleccionar">Seleccionar</button>
+    <button type="button" id="nuevo" class="principal">Nuevo diseño</button>
+  </div>
+  <p id="vacio">Aún no hay diseños. Pulsa «Nuevo diseño» para crear el primero.</p>
+  <ul id="lista"></ul>
+  <div id="barraSeleccion" class="barra" hidden>
+    <span id="cuenta" role="status"></span>
+    <button type="button" id="eliminar" class="peligro">Eliminar</button>
+    <button type="button" id="imprimirVarios" class="principal">Imprimir</button>
+  </div>
+</main>
+
+<main id="vistaPaletas" hidden>
+  <div class="barra">
+    <h1>Mis paletas</h1>
+    <button type="button" id="nuevaPaleta" class="principal">Nueva paleta</button>
+  </div>
+  <p id="sinPaletas">Aún no hay paletas. Crea una con los colores que tengas en casa.</p>
+  <ul id="listaPaletas"></ul>
+</main>
+
+<main id="vistaPaleta" hidden>
+  <div class="barra">
+    <button type="button" id="volverPaletas" class="volver" aria-label="Volver a mis paletas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <input id="nombrePaleta" class="nombre" aria-label="Nombre de la paleta" placeholder="Nombre de la paleta" maxlength="40" autocomplete="off">
+    <button type="button" id="eliminarPaleta" class="peligro">Eliminar</button>
+  </div>
+  <div id="coloresPaleta"></div>
+  <label id="anadirColor" class="mas">Añadir color<input type="color" aria-label="Añadir color"></label>
+</main>
+
+<main id="vistaEditor" hidden>
+  <div class="barra">
+    <button type="button" id="volver" class="volver" aria-label="Volver a mis diseños"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <input id="nombre" class="nombre" aria-label="Nombre del diseño" placeholder="Nombre del diseño" maxlength="40" autocomplete="off">
+    <button type="button" id="imprimir" class="principal">Imprimir</button>
+  </div>
+  <div id="acciones">
+    <label><select id="lado"></select>Cuadrícula</label>
+    <button type="button" id="deshacer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Deshacer</button>
+    <button type="button" id="rehacer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg>Rehacer</button>
+    <button type="button" id="referencia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 16l5-5 5 5 2-2 4 4M15 8h.01"/></svg>Referencia</button>
+  </div>
+  <div id="panelReferencia" class="barra" hidden>
+    <button type="button" id="verReferencia"></button>
+    <input type="range" id="opacidad" min="0" max="100" aria-label="Opacidad de la referencia">
+  </div>
+  <svg id="tablero" role="img" aria-label="Tablero de dibujo"><image id="fondo" x="0" y="0"/><g id="cuentas"></g></svg>
+  <div id="herramientas">
+    <button type="button" data-herramienta="pincel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12 18.5 2.5a2.1 2.1 0 0 1 3 3L12 15M8 13a4 4 0 0 0-4 4c0 2-1 3-2 3 2 2 9 2 9-3a3 3 0 0 0-3-4z"/></svg>Pincel</button>
+    <button type="button" data-herramienta="relleno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h13v6H4zM17 6h3v6h-9v3M9 15h4v6H9z"/></svg>Rellenar</button>
+    <button type="button" data-herramienta="goma"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15 14 4l7 7-9 9H8zM8.500 9.500l7 7M12 20h9"/></svg>Goma</button>
+    <button type="button" data-herramienta="cuentagotas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-4L13 7l4 4L7 21zM11 5l8 8M15 9l3-3a2.100 2.100 0 0 0-3-3l-3 3"/></svg>Copiar color</button>
+  </div>
+  <div id="ajustes">
+    <label>Paleta <select id="elegirPaleta"></select></label>
+    <label>Forma
+      <select id="formato">
+        <option value="pixeles">Píxeles</option>
+        <option value="beads">Beads</option>
+        <option value="circulos">Círculos</option>
+      </select>
+    </label>
+  </div>
+  <div id="paleta">
+    <div id="muestras"></div>
+    <label id="otroColor" class="mas">+<input type="color" aria-label="Añadir un color"></label>
+  </div>
+  <p id="pistaColor"></p>
+  <input type="file" id="archivo" accept="image/*" hidden>
+</main>
+
+<dialog id="dialogoReferencia" aria-labelledby="tituloReferencia">
+  <h2 id="tituloReferencia">Imagen de referencia</h2>
+  <img id="previa" alt="">
+  <p>¿Quieres generar la base del diseño a partir de esta imagen? <span id="avisoBase">Sustituirá lo que hay en el tablero; podrás deshacerlo.</span> <span id="avisoPaleta"></span></p>
+  <label>Cuadrícula <select id="ladoBase"></select></label>
+  <label>Máximo de colores <select id="colores"></select></label>
+  <div class="botones">
+    <button type="button" id="generar" class="principal">Generar la base</button>
+    <button type="button" id="soloReferencia">Usar solo como referencia</button>
+    <button type="button" id="cambiarImagen">Cambiar imagen</button>
+    <button type="button" id="quitarImagen" class="peligro">Quitar imagen</button>
+  </div>
+</dialog>
+
+<dialog id="dialogoImprimir" aria-labelledby="tituloImprimir">
+  <h2 id="tituloImprimir">Imprimir</h2>
+  <label>Tamaño de página <select id="papel"></select></label>
+  <label id="campoPorPagina">Tamaño de los diseños <select id="porPagina"></select></label>
+  <p id="resumen" role="status"></p>
+  <div class="botones">
+    <button type="button" id="confirmarImpresion" class="principal">Imprimir</button>
+    <button type="button" id="cancelarImpresion">Cancelar</button>
+  </div>
+</dialog>
+
+<div id="impresion"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const LADOS = [8, 12, 16, 24, 32];
+// Colores de la paleta «Básica» con la que se estrena la web
+const PALETA = [
+  ['Rojo', '#b03339'], ['Granate', '#7f1a17'], ['Naranja', '#ee8a32'], ['Teja', '#c05320'],
+  ['Amarillo', '#e3c942'], ['Mostaza', '#d9ac4b'], ['Crema', '#e3e4c9'], ['Verde claro', '#61b67b'],
+  ['Verde', '#337648'], ['Turquesa', '#62ccab'], ['Celeste', '#8fc7e8'], ['Azul claro', '#567dcf'],
+  ['Azul', '#245abc'], ['Azul marino', '#14389b'], ['Lila', '#a98bd0'], ['Morado', '#672991'],
+  ['Rosa', '#dd8fa6'], ['Fucsia', '#d23f86'], ['Carne', '#efbf9f'], ['Marrón claro', '#b07132'],
+  ['Marrón', '#80321b'], ['Marrón oscuro', '#3b291d'], ['Gris', '#868e98'], ['Negro', '#151517'],
+];
+const MUESTRAS = 10;       // píxeles analizados por lado de cada casilla
+const BLANCO = 7;          // distancia Lab al blanco por debajo de la cual es papel
+const PARECIDOS = 12;      // dos colores más cercanos que esto se funden en uno
+
+// --- Color ---
+const aRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const aHex = rgb => '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+function aLab([r, g, b]) {
+  const [R, G, B] = [r, g, b].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  const f = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const x = f((.4124 * R + .3576 * G + .1805 * B) / .95047);
+  const y = f(.2126 * R + .7152 * G + .0722 * B);
+  const z = f((.0193 * R + .1192 * G + .9505 * B) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+function masCercano(lab, centros) {
+  let mejor = 0, d = Infinity;
+  centros.forEach((c, i) => { const e = dist2(lab, c.lab); if (e < d) { d = e; mejor = i; } });
+  return [mejor, d];
+}
+function media(grupo) {
+  const n = grupo.reduce((s, p) => s + p.n, 0);
+  const prom = k => [0, 1, 2].map(i => grupo.reduce((s, p) => s + p[k][i] * p.n, 0) / n);
+  return { n, lab: prom('lab'), rgb: prom('rgb') };
+}
+
+// k-means sobre los colores de la imagen (agrupados en un histograma)
+function paleta(puntos, k) {
+  if (!puntos.length) return [];
+  let centros = [puntos.reduce((a, b) => b.n > a.n ? b : a)];
+  while (centros.length < k) {
+    let mejor = null, max = 0;
+    for (const p of puntos) {
+      const v = p.n * masCercano(p.lab, centros)[1];
+      if (v > max) { max = v; mejor = p; }
+    }
+    if (!mejor) break;
+    centros.push(mejor);
+  }
+  for (let i = 0; i < 20; i++) {
+    const grupos = centros.map(() => []);
+    for (const p of puntos) grupos[masCercano(p.lab, centros)[0]].push(p);
+    centros = grupos.filter(g => g.length).map(media);
+  }
+  // Fundir tonos que un niño no distinguiría
+  for (;;) {
+    let par = null, min = PARECIDOS ** 2;
+    for (let i = 0; i < centros.length; i++) for (let j = 0; j < i; j++) {
+      const d = dist2(centros[i].lab, centros[j].lab);
+      if (d < min) { min = d; par = [i, j]; }
+    }
+    if (!par) return centros;
+    const [i, j] = par;
+    centros[j] = media([centros[i], centros[j]]);
+    centros.splice(i, 1);
+  }
+}
+
+// Elige, uno a uno, los k colores de una paleta dada que mejor representan la imagen
+function elegirDe(fijos, puntos, k) {
+  const candidatos = fijos.map(hex => ({ hex, lab: aLab(aRgb(hex)) }));
+  const error = puntos.map(() => Infinity), elegidos = [];
+  while (elegidos.length < k && candidatos.length) {
+    const totales = candidatos.map(c => puntos.reduce((s, p, i) => s + p.n * Math.min(error[i], dist2(p.lab, c.lab)), 0));
+    const [c] = candidatos.splice(totales.indexOf(Math.min(...totales)), 1);
+    puntos.forEach((p, i) => { error[i] = Math.min(error[i], dist2(p.lab, c.lab)); });
+    elegidos.push(c);
+  }
+  return elegidos;
+}
+
+// --- Imagen -> casillas (null = blanco, sin pintar) ---
+// Con `fijos` (lista de colores) el resultado se ciñe a ellos
+function pixelar(img, lado, k, fijos) {
+  const t = lado * MUESTRAS;
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lienzo.height = t;
+  const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, t, t);
+  ctx.imageSmoothingQuality = 'high';
+  const e = t / Math.max(img.naturalWidth, img.naturalHeight);
+  const w = img.naturalWidth * e, h = img.naturalHeight * e;
+  ctx.drawImage(img, (t - w) / 2, (t - h) / 2, w, h);
+  const datos = ctx.getImageData(0, 0, t, t).data;
+
+  const papel = aLab([255, 255, 255]);
+  const cubos = new Map(), claves = new Int32Array(t * t);
+  for (let i = 0; i < t * t; i++) {
+    const rgb = [datos[i * 4], datos[i * 4 + 1], datos[i * 4 + 2]];
+    const clave = (rgb[0] >> 3) << 10 | (rgb[1] >> 3) << 5 | rgb[2] >> 3;
+    claves[i] = clave;
+    const c = cubos.get(clave) || { n: 0, suma: [0, 0, 0] };
+    c.n++;
+    rgb.forEach((v, j) => c.suma[j] += v);
+    cubos.set(clave, c);
+  }
+  const puntos = [];
+  for (const c of cubos.values()) {
+    c.rgb = c.suma.map(v => v / c.n);
+    c.lab = aLab(c.rgb);
+    c.blanco = dist2(c.lab, papel) < BLANCO ** 2;
+    if (!c.blanco) puntos.push(c);
+  }
+  const centros = fijos ? elegirDe(fijos, puntos, k) : paleta(puntos, k);
+  for (const p of puntos) p.color = masCercano(p.lab, centros)[0];
+
+  // Cada casilla toma el color que más se repite en ella
+  const casillas = [];
+  for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) {
+    const votos = new Array(centros.length + 1).fill(0);
+    for (let j = 0; j < MUESTRAS; j++) for (let i = 0; i < MUESTRAS; i++) {
+      const c = cubos.get(claves[(y * MUESTRAS + j) * t + x * MUESTRAS + i]);
+      votos[c.blanco ? centros.length : c.color]++;
+    }
+    const g = votos.indexOf(Math.max(...votos));
+    casillas.push(g === centros.length ? null : g);
+  }
+
+  return numerar(casillas, centros.map(c => c.hex || aHex(c.rgb)));
+}
+
+// Numerar solo los colores usados, del más al menos frecuente
+function numerar(casillas, colores) {
+  const usos = colores.map((_, i) => casillas.filter(c => c === i).length);
+  const orden = colores.map((_, i) => i).filter(i => usos[i]).sort((a, b) => usos[b] - usos[a]);
+  return {
+    casillas: casillas.map(c => c === null ? null : orden.indexOf(c)),
+    colores: orden.map(i => colores[i]),
+  };
+}
+
+
+function numerarDibujo(casillas) {
+  const colores = [...new Set(casillas.filter(c => c !== null))];
+  return numerar(casillas.map(c => c === null ? null : colores.indexOf(c)), colores);
+}
+function avisar(texto) {
+  $('aviso').textContent = texto;
+  $('aviso').hidden = !texto;
+}
+
+// --- Almacén (IndexedDB) ---
+// Diseño: { id, nombre, lado, casillas: [color | null], referencia: { datos, opacidad, visible } | null,
+//   paleta: id | null, extras: [color] (añadidos a mano sin paleta), formato: 'pixeles' | 'beads' | 'circulos', modificado }
+// Paleta: { id, nombre, colores: ['#rrggbb'] }
+const bd = new Promise((bien, mal) => {
+  const p = indexedDB.open('pixel-colorear', 2);
+  p.onupgradeneeded = () => {
+    const tiendas = p.result.objectStoreNames;
+    if (!tiendas.contains('disenos')) p.result.createObjectStore('disenos', { keyPath: 'id' });
+    if (!tiendas.contains('paletas')) {
+      p.result.createObjectStore('paletas', { keyPath: 'id' })
+        .put({ id: 'basica', nombre: 'Básica', colores: PALETA.map(c => c[1]) });
+    }
+  };
+  p.onblocked = () => avisar('Cierra las otras pestañas de esta web para terminar de actualizarla.');
+  p.onsuccess = () => {
+    p.result.onversionchange = () => p.result.close();
+    avisar('');
+    bien(p.result);
+  };
+  p.onerror = () => mal(p.error);
+});
+async function almacen(modo, accion, tienda = 'disenos') {
+  const t = (await bd).transaction(tienda, modo);
+  const p = accion(t.objectStore(tienda));
+  return new Promise((bien, mal) => {
+    t.oncomplete = () => bien(p && p.result);
+    t.onerror = t.onabort = () => mal(t.error);
+  });
+}
+const crearId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+// Rellena lo que les falta a los diseños creados con versiones anteriores
+function completar(d) {
+  const hex = c => c && c.startsWith('rgb') ? aHex(c.match(/\d+/g).map(Number)) : c;
+  return d && { formato: 'pixeles', paleta: null, extras: [], ...d, casillas: d.casillas.map(hex) };
+}
+const leerTodos = async () => (await almacen('readonly', a => a.getAll())).map(completar).sort((a, b) => b.modificado - a.modificado);
+const leer = async id => completar(await almacen('readonly', a => a.get(id)));
+const leerPaletas = async () => (await almacen('readonly', a => a.getAll(), 'paletas')).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+const escribir = d => almacen('readwrite', a => a.put(d));
+const borrar = ids => almacen('readwrite', a => { ids.forEach(id => a.delete(id)); });
+
+// Pasa al almacén lo que la versión anterior guardaba en localStorage (que se deja intacto)
+async function migrar() {
+  if (localStorage.getItem('pixel-colorear-migrado')) return;
+  const coleccion = JSON.parse(localStorage.getItem('pixel-colorear-coleccion')) || [];
+  const { nombres = {}, ...enCurso } = JSON.parse(localStorage.getItem('pixel-colorear')) || {};
+  const disenos = coleccion.map(g => ({ ...g }));
+  for (const [lado, d] of Object.entries(enCurso)) {
+    const casillas = d.map(c => typeof c === 'number' ? PALETA[c][1] : c);
+    const guardado = coleccion.some(g => g.lado === +lado && g.casillas.every((c, i) => c === casillas[i]));
+    if (!guardado && casillas.some(c => c !== null)) disenos.unshift({ nombre: nombres[lado] || '', lado: +lado, casillas });
+  }
+  const ahora = Date.now();
+  await almacen('readwrite', a => {
+    disenos.forEach((d, i) => a.put({ ...d, id: `anterior-${i}`, referencia: null, modificado: ahora - i }));
+  });
+  localStorage.setItem('pixel-colorear-migrado', '1');
+}
+
+// --- Navegación: #/ diseños, #/nuevo y #/d/<id> editor, #/paletas, #/paletas/nueva y #/paletas/<id> ---
+let paletas = [];
+async function navegar() {
+  document.body.classList.remove('imprimiendo');
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  const [, seccion, id] = location.hash.split('/');
+  let vista;
+  try {
+    paletas = await leerPaletas();
+    const d = seccion === 'nuevo' ? completar({ nombre: '', lado: 16, casillas: new Array(256).fill(null), referencia: null })
+      : seccion === 'd' && await leer(id);
+    const p = seccion === 'paletas' && (id === 'nueva' ? { nombre: '', colores: [] } : paletas.find(p => p.id === id));
+    diseno = paletaAbierta = null;
+    if (d) { abrir(d); vista = 'vistaEditor'; }
+    else if (p) { abrirPaleta(p); vista = 'vistaPaleta'; }
+    else if (seccion === 'paletas') { pintarPaletas(); vista = 'vistaPaletas'; }
+    else { await mostrarColeccion(); vista = 'vistaColeccion'; }
+  } catch (e) {
+    avisar('No se han podido leer los datos guardados en este navegador.');
+    return;
+  }
+  for (const m of document.querySelectorAll('main')) m.hidden = m.id !== vista;
+  document.querySelector('nav').hidden = vista !== 'vistaColeccion' && vista !== 'vistaPaletas';
+  for (const a of document.querySelectorAll('nav a')) {
+    if ((a.hash === '#/paletas') === (vista === 'vistaPaletas')) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  scrollTo(0, 0);
+}
+
+// Botón de color que añade: el primer valor elegido crea el color y los siguientes lo corrigen
+function alAnadirColor(input, poner, terminar) {
+  let creado = false;
+  input.onclick = () => { creado = false; input.value = '#7f8081'; };
+  input.oninput = () => { poner(input.value, creado); creado = true; };
+  input.onchange = () => { if (!creado) { poner(input.value, false); creado = true; } terminar(); };
+}
+
+// --- Paletas ---
+let paletaAbierta = null;
+function pintarPaletas() {
+  $('sinPaletas').hidden = paletas.length > 0;
+  $('listaPaletas').replaceChildren(...paletas.map(p => {
+    const li = document.createElement('li');
+    li.innerHTML = `<a href="#/paletas/${p.id}"><span></span><div>${p.colores.map(c => `<i style="background:${c}"></i>`).join('')}</div></a>`;
+    li.querySelector('span').textContent = p.nombre || 'Sin nombre';
+    return li;
+  }));
+}
+function abrirPaleta(p) {
+  paletaAbierta = p;
+  $('nombrePaleta').value = p.nombre;
+  $('eliminarPaleta').hidden = !p.id;
+  pintarColoresPaleta();
+}
+async function guardarPaleta() {
+  const p = paletaAbierta;
+  if (!p.id) {
+    p.id = crearId();
+    history.replaceState(null, '', `#/paletas/${p.id}`);
+    $('eliminarPaleta').hidden = false;
+  }
+  try { await almacen('readwrite', a => a.put(p), 'paletas'); avisar(''); } catch {
+    avisar('No se ha podido guardar la paleta.');
+  }
+}
+function pintarColoresPaleta() {
+  $('coloresPaleta').replaceChildren(...paletaAbierta.colores.map((c, i) => {
+    const div = document.createElement('div');
+    div.className = 'color';
+    div.innerHTML = `<input type="color" value="${c}" aria-label="Cambiar color ${i + 1}"><button type="button" aria-label="Quitar color ${i + 1}">×</button>`;
+    const [input, quitar] = div.children;
+    input.oninput = () => { paletaAbierta.colores[i] = input.value; };
+    input.onchange = () => { paletaAbierta.colores[i] = input.value; guardarPaleta(); };
+    quitar.onclick = () => {
+      paletaAbierta.colores.splice(i, 1);
+      pintarColoresPaleta();
+      guardarPaleta();
+    };
+    return div;
+  }));
+}
+alAnadirColor($('anadirColor').querySelector('input'), (c, corregir) => {
+  if (corregir) paletaAbierta.colores.pop();
+  paletaAbierta.colores.push(c);
+  pintarColoresPaleta();
+}, guardarPaleta);
+$('nuevaPaleta').onclick = () => { location.hash = '#/paletas/nueva'; };
+$('volverPaletas').onclick = () => { location.hash = '#/paletas'; };
+$('nombrePaleta').oninput = () => { paletaAbierta.nombre = $('nombrePaleta').value.trim(); guardarPaleta(); };
+$('eliminarPaleta').onclick = async () => {
+  if (!confirm('¿Eliminar esta paleta? Los diseños que la usan conservan sus colores.')) return;
+  try { await almacen('readwrite', a => { a.delete(paletaAbierta.id); }, 'paletas'); } catch {
+    avisar('No se ha podido eliminar la paleta.');
+    return;
+  }
+  location.hash = '#/paletas';
+};
+
+// --- Colección ---
+let disenos = [], seleccion = null;   // seleccion: Set de ids mientras se eligen varios
+async function mostrarColeccion() {
+  seleccion = null;
+  disenos = await leerTodos();
+  pintarColeccion();
+}
+function pintarColeccion() {
+  $('vacio').hidden = disenos.length > 0;
+  $('seleccionar').hidden = !disenos.length;
+  $('lista').replaceChildren(...disenos.map(d => {
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button">${svgMuestra(d)}<span></span></button>`;
+    li.querySelector('span').textContent = d.nombre || 'Sin nombre';
+    li.firstChild.onclick = () => {
+      if (!seleccion) { location.hash = `#/d/${d.id}`; return; }
+      if (!seleccion.delete(d.id)) seleccion.add(d.id);
+      marcarSeleccion();
+    };
+    return li;
+  }));
+  marcarSeleccion();
+}
+function marcarSeleccion() {
+  $('seleccionar').textContent = seleccion ? 'Cancelar' : 'Seleccionar';
+  $('nuevo').hidden = !!seleccion;
+  $('barraSeleccion').hidden = !seleccion;
+  [...$('lista').children].forEach((li, i) => {
+    if (seleccion) li.firstChild.setAttribute('aria-pressed', seleccion.has(disenos[i].id));
+    else li.firstChild.removeAttribute('aria-pressed');
+  });
+  if (!seleccion) return;
+  const n = seleccion.size;
+  $('cuenta').textContent = n === 1 ? '1 elegido' : `${n} elegidos`;
+  $('eliminar').disabled = $('imprimirVarios').disabled = !n;
+}
+// Un elemento de la matriz, en coordenadas de casilla: contorno y, en los beads, agujero
+function elemento(formato, x, y, atrFuera = '', atrDentro = '') {
+  if (formato === 'pixeles') return `<rect x="${x}" y="${y}" width="1" height="1" ${atrFuera}/>`;
+  const centro = `cx="${x + .5}" cy="${y + .5}"`;
+  return `<circle ${centro} r=".48" ${atrFuera}/>` + (formato === 'beads' ? `<circle ${centro} r=".2" ${atrDentro}/>` : '');
+}
+function svgMuestra({ lado, casillas, formato }) {
+  const r = casillas.map((c, i) => c === null ? '' :
+    elemento(formato, i % lado, Math.floor(i / lado), `fill="${c}"`, 'fill="#fff" fill-opacity=".25"')).join('');
+  return `<svg viewBox="0 0 ${lado} ${lado}" ${formato === 'pixeles' ? 'shape-rendering="crispEdges"' : ''} aria-hidden="true">${r}</svg>`;
+}
+$('nuevo').onclick = () => { location.hash = '#/nuevo'; };
+$('seleccionar').onclick = () => { seleccion = seleccion ? null : new Set(); marcarSeleccion(); };
+$('imprimirVarios').onclick = () => prepararImpresion([...seleccion].map(id => disenos.find(d => d.id === id)));
+$('eliminar').onclick = async () => {
+  const n = seleccion.size;
+  if (!confirm(n === 1 ? '¿Eliminar el diseño elegido?' : `¿Eliminar los ${n} diseños elegidos?`)) return;
+  try { await borrar([...seleccion]); } catch { avisar('No se han podido eliminar.'); }
+  await mostrarColeccion();
+};
+
+// --- Editor ---
+let diseno = null;
+let herramienta = 'pincel', color = null, ultima = null;
+
+function abrir(d) {
+  diseno = d;
+  ultima = null;
+  historial = { atras: [], adelante: [] };
+  $('nombre').value = d.nombre;
+  $('formato').value = d.formato;
+  $('elegirPaleta').replaceChildren(new Option('Sin paleta', ''), ...paletas.map(p => new Option(p.nombre || 'Sin nombre', p.id)));
+  $('elegirPaleta').value = paletaActual()?.id || '';
+  montarTablero();
+  mostrarReferencia();
+}
+async function guardar() {
+  const d = diseno;
+  d.modificado = Date.now();
+  if (!d.id) {
+    d.id = crearId();
+    history.replaceState(null, '', `#/d/${d.id}`);
+  }
+  try { await escribir(d); avisar(''); } catch {
+    avisar('No se ha podido guardar el diseño: puede que el navegador no tenga espacio.');
+  }
+}
+function pintarCuenta(i) {
+  const c = diseno.casillas[i], g = $('cuentas').children[i], [fuera, dentro] = g.children;
+  g.classList.toggle('vacia', c === null);
+  fuera.setAttribute('fill', c === null ? '#fff' : c);
+  if (dentro) dentro.setAttribute('fill', c === null ? '#eceae6' : '#ffffff40');
+}
+function montarTablero() {
+  const { lado, casillas } = diseno;
+  $('lado').value = lado;
+  $('tablero').setAttribute('viewBox', `0 0 ${lado} ${lado}`);
+  $('fondo').setAttribute('width', lado);
+  $('fondo').setAttribute('height', lado);
+  $('cuentas').innerHTML = casillas.map((_, i) =>
+    `<g>${elemento(diseno.formato, i % lado, Math.floor(i / lado), 'stroke="#dedad5" stroke-width=".03"')}</g>`).join('');
+  casillas.forEach((_, i) => pintarCuenta(i));
+  montarPaleta();
+  marcarEstado();
+}
+const paletaActual = () => paletas.find(p => p.id === diseno.paleta);
+// Con paleta: sus colores, y detrás los que el diseño ya tuviera de fuera. Sin ella: los usados y los añadidos
+function montarPaleta() {
+  const fija = paletaActual(), usados = numerarDibujo(diseno.casillas).colores;
+  const todos = [...new Set(fija ? [...fija.colores, ...usados] : [...diseno.extras, ...usados])];
+  if (!todos.includes(color)) color = todos[0] || null;
+  $('muestras').innerHTML = todos.map(c =>
+    `<button type="button" data-color="${c}" title="${c}" aria-label="Color ${c}" style="--c:${c}"></button>`).join('');
+  $('otroColor').hidden = !!fija;
+  $('pistaColor').hidden = todos.length > 0;
+  $('pistaColor').textContent = fija ? 'Esta paleta aún no tiene colores.' : 'Pulsa + para añadir el primer color.';
+  marcar();
+}
+$('elegirPaleta').onchange = () => {
+  diseno.paleta = $('elegirPaleta').value || null;
+  const fija = paletaActual(), { colores } = numerarDibujo(diseno.casillas);
+  const fuera = fija && fija.colores.length ? colores.filter(c => !fija.colores.includes(c)) : [];
+  if (fuera.length && confirm('El diseño tiene colores que no están en esta paleta. ¿Cambiarlos por los más parecidos?')) {
+    const centros = fija.colores.map(c => ({ lab: aLab(aRgb(c)) }));
+    const cambio = Object.fromEntries(fuera.map(c => [c, fija.colores[masCercano(aLab(aRgb(c)), centros)[0]]]));
+    cambiar(diseno.lado, diseno.casillas.map(c => cambio[c] || c));
+  } else {
+    montarPaleta();
+    guardar();
+  }
+};
+$('formato').onchange = () => {
+  diseno.formato = $('formato').value;
+  montarTablero();
+  guardar();
+};
+alAnadirColor($('otroColor').querySelector('input'), (c, corregir) => {
+  if (corregir) diseno.extras.pop();
+  diseno.extras.push(c);
+  color = c;
+  if (herramienta !== 'relleno') herramienta = 'pincel';
+  montarPaleta();
+}, () => guardar());
+function marcar() {
+  for (const b of $('herramientas').children) b.setAttribute('aria-pressed', b.dataset.herramienta === herramienta);
+  for (const b of $('muestras').children) b.setAttribute('aria-pressed', b.dataset.color === color);
+}
+function marcarEstado() {
+  $('deshacer').disabled = !historial.atras.length;
+  $('rehacer').disabled = !historial.adelante.length;
+  $('imprimir').disabled = diseno.casillas.every(c => c === null);
+}
+function poner(x, y, valor) {
+  const { lado, casillas } = diseno, i = y * lado + x;
+  if (x < 0 || y < 0 || x >= lado || y >= lado) return;
+  casillas[i] = valor;
+  pintarCuenta(i);
+}
+function rellenar(x, y) {
+  const { lado, casillas: d } = diseno, antes = d[y * lado + x];
+  if (antes === color) return;
+  const cola = [[x, y]];
+  while (cola.length) {
+    const [a, b] = cola.pop();
+    if (a < 0 || b < 0 || a >= lado || b >= lado || d[b * lado + a] !== antes) continue;
+    poner(a, b, color);
+    cola.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]);
+  }
+}
+function casillaDe(e) {
+  const r = $('tablero').getBoundingClientRect(), { lado } = diseno;
+  return [Math.floor((e.clientX - r.left) / r.width * lado), Math.floor((e.clientY - r.top) / r.height * lado)];
+}
+// Une la casilla anterior con la actual para no dejar huecos al arrastrar deprisa
+function trazo([x, y]) {
+  const [x0, y0] = ultima, n = Math.max(Math.abs(x - x0), Math.abs(y - y0), 1);
+  for (let k = 0; k <= n; k++) {
+    poner(Math.round(x0 + (x - x0) * k / n), Math.round(y0 + (y - y0) * k / n), herramienta === 'goma' ? null : color);
+  }
+  ultima = [x, y];
+}
+
+$('tablero').onpointerdown = e => {
+  if (!e.isPrimary || e.button) return;
+  const [x, y] = casillaDe(e);
+  antesDelTrazo = foto();
+  if (herramienta === 'relleno') { if (color) rellenar(x, y); registrar(antesDelTrazo); return; }
+  if (herramienta === 'cuentagotas') {
+    const c = diseno.casillas[y * diseno.lado + x];
+    if (c !== null && c !== undefined) { color = c; herramienta = 'pincel'; marcar(); }
+    return;
+  }
+  if (herramienta === 'pincel' && !color) return;
+  $('tablero').setPointerCapture(e.pointerId);
+  ultima = [x, y];
+  trazo(ultima);
+};
+$('tablero').onpointermove = e => { if (ultima && e.isPrimary) trazo(casillaDe(e)); };
+$('tablero').onpointerup = $('tablero').onpointercancel = e => {
+  if (!ultima || !e.isPrimary) return;
+  ultima = null;
+  registrar(antesDelTrazo);
+};
+$('herramientas').onclick = e => {
+  const b = e.target.closest('button');
+  if (b) { herramienta = b.dataset.herramienta; marcar(); }
+};
+$('paleta').onclick = e => {
+  if (!e.target.dataset.color) return;
+  color = e.target.dataset.color;
+  if (herramienta !== 'relleno') herramienta = 'pincel';
+  marcar();
+};
+
+$('nombre').oninput = () => { diseno.nombre = $('nombre').value.trim(); guardar(); };
+$('volver').onclick = () => { location.hash = '#/'; };
+$('imprimir').onclick = () => prepararImpresion([diseno]);
+$('lado').onchange = () => {
+  // El dibujo se mantiene centrado; al reducir se recorta por los bordes
+  const { lado: antes, casillas } = diseno, lado = +$('lado').value, m = Math.floor((lado - antes) / 2);
+  cambiar(lado, Array.from({ length: lado * lado }, (_, i) => {
+    const x = i % lado - m, y = Math.floor(i / lado) - m;
+    return x < 0 || y < 0 || x >= antes || y >= antes ? null : casillas[y * antes + x];
+  }));
+};
+
+// --- Deshacer y rehacer ---
+const PASOS = 100;
+let historial, antesDelTrazo = null;
+const foto = () => ({ lado: diseno.lado, casillas: [...diseno.casillas] });
+function registrar(previo) {
+  if (previo.lado === diseno.lado && previo.casillas.every((c, i) => c === diseno.casillas[i])) return;
+  historial.atras.push(previo);
+  if (historial.atras.length > PASOS) historial.atras.shift();
+  historial.adelante = [];
+  marcarEstado();
+  guardar();
+}
+function cambiar(lado, casillas) {
+  const previo = foto();
+  Object.assign(diseno, { lado, casillas });
+  montarTablero();
+  registrar(previo);
+}
+function mover(de, a) {
+  if (ultima || !historial[de].length) return;
+  historial[a].push(foto());
+  Object.assign(diseno, historial[de].pop());
+  montarTablero();
+  guardar();
+}
+$('deshacer').onclick = () => mover('atras', 'adelante');
+$('rehacer').onclick = () => mover('adelante', 'atras');
+
+// --- Imagen de referencia ---
+const MAX_REFERENCIA = 1000;   // píxeles del lado mayor con que se guarda
+function mostrarReferencia() {
+  const r = diseno.referencia, seVe = !!r && r.visible && r.opacidad > 0;
+  $('panelReferencia').hidden = !r;
+  $('tablero').classList.toggle('calco', seVe);
+  if (seVe) $('fondo').setAttribute('href', r.datos); else $('fondo').removeAttribute('href');
+  if (!r) return;
+  $('fondo').setAttribute('opacity', r.opacidad / 100);
+  $('verReferencia').textContent = r.visible ? 'Ocultar' : 'Mostrar';
+  $('opacidad').value = r.opacidad;
+  $('opacidad').disabled = !r.visible;
+}
+function preguntarBase(recienSubida) {
+  $('previa').src = diseno.referencia.datos;
+  $('ladoBase').value = diseno.lado;
+  $('avisoBase').hidden = diseno.casillas.every(c => c === null);
+  const fija = paletaActual();
+  $('avisoPaleta').textContent = !fija ? '' : fija.colores.length ? `Usará solo colores de la paleta «${fija.nombre || 'Sin nombre'}».`
+    : 'La paleta elegida no tiene colores: añádelos antes o quítala del diseño.';
+  $('generar').disabled = !!fija && !fija.colores.length;
+  $('soloReferencia').textContent = recienSubida ? 'Usar solo como referencia' : 'Cerrar';
+  $('cambiarImagen').hidden = $('quitarImagen').hidden = recienSubida;
+  $('dialogoReferencia').showModal();
+}
+async function abrirImagen(src) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  return img;
+}
+$('referencia').onclick = () => diseno.referencia ? preguntarBase(false) : $('archivo').click();
+$('cambiarImagen').onclick = () => { $('dialogoReferencia').close(); $('archivo').click(); };
+$('soloReferencia').onclick = () => $('dialogoReferencia').close();
+$('quitarImagen').onclick = () => {
+  diseno.referencia = null;
+  mostrarReferencia();
+  guardar();
+  $('dialogoReferencia').close();
+};
+$('archivo').onchange = async () => {
+  const f = $('archivo').files[0], d = diseno;
+  $('archivo').value = '';
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    const img = await abrirImagen(url);
+    const e = Math.min(1, MAX_REFERENCIA / Math.max(img.naturalWidth, img.naturalHeight));
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.max(1, Math.round(img.naturalWidth * e));
+    lienzo.height = Math.max(1, Math.round(img.naturalHeight * e));
+    const ctx = lienzo.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    if (diseno !== d) return;
+    d.referencia = { datos: lienzo.toDataURL('image/jpeg', .9), opacidad: 50, visible: true };
+  } catch {
+    avisar('No se ha podido abrir esa imagen. Prueba con un JPG o PNG.');
+    return;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  mostrarReferencia();
+  guardar();
+  preguntarBase(true);
+};
+$('generar').onclick = async () => {
+  const d = diseno, lado = +$('ladoBase').value;
+  const img = await abrirImagen(d.referencia.datos);
+  if (diseno !== d) return;
+  const { casillas, colores } = pixelar(img, lado, +$('colores').value, paletaActual()?.colores);
+  $('dialogoReferencia').close();
+  cambiar(lado, casillas.map(c => c === null ? null : colores[c]));
+};
+$('verReferencia').onclick = () => {
+  diseno.referencia.visible = !diseno.referencia.visible;
+  mostrarReferencia();
+  guardar();
+};
+$('opacidad').oninput = () => { diseno.referencia.opacidad = +$('opacidad').value; mostrarReferencia(); };
+$('opacidad').onchange = guardar;
+
+// --- Impresión (medidas en mm) ---
+const PAPELES = { A4: [210, 297], A5: [148, 210], A3: [297, 420], Carta: [215.9, 279.4] };
+const REPARTOS = { 1: [1, 1], 2: [1, 2], 4: [2, 2], 6: [2, 3], 9: [3, 3] };   // columnas, filas
+const MARGEN = 10, HUECO = 8;
+// Cada hoja es un SVG que ocupa el ancho disponible, sea cual sea: Safari en iOS ignora los márgenes de @page y
+// cambia la escala de los mm. Al alto se le deja holgura para que con esos otros márgenes no salte de página
+const PIE = 16;
+let porImprimir = [];
+
+const util = papel => [PAPELES[papel][0] - 2 * MARGEN, PAPELES[papel][1] - 2 * MARGEN - PIE];
+function hueco(papel, n) {
+  const [ancho, alto] = util(papel), [col, fil] = REPARTOS[n];
+  return [(ancho - HUECO * (col - 1)) / col, (alto - HUECO * (fil - 1)) / fil];
+}
+// Reparte el hueco entre la cuadrícula y la leyenda; si esta le quita demasiado sitio, se encoge
+function medir(colores, [w, h]) {
+  for (let s = Math.min(10, Math.max(4.5, w / 16)); ; s *= .9) {
+    for (let filas = 1; ; filas++) {
+      const leyenda = s * (.6 + 1.4 * filas), lado = Math.min(w, h - leyenda), porFila = Math.floor(lado / (2.5 * s));
+      if (lado < .75 * Math.min(w, h)) break;
+      if (porFila * filas >= colores) return { s, lado, porFila, alto: lado + leyenda };
+    }
+  }
+}
+// Todas las fichas de una impresión comparten medidas, las que pide la que tiene más colores
+const medidasComunes = (papel, n) =>
+  medir(Math.max(...porImprimir.map(d => numerarDibujo(d.casillas).colores.length)), hueco(papel, n));
+function svgFicha(d, { s, lado, porFila }, x0, y0) {
+  const { casillas, colores } = numerarDibujo(d.casillas), c = lado / d.lado;
+  let numeros = '', lineas = '', contornos = '';
+  casillas.forEach((n, i) => {
+    const x = i % d.lado, y = Math.floor(i / d.lado);
+    if (d.formato !== 'pixeles') contornos += elemento(d.formato, x, y);
+    if (n !== null) numeros += `<text x="${(x + .5) * c}" y="${(y + .5) * c}" dy=".35em">${n + 1}</text>`;
+  });
+  if (d.formato === 'pixeles') for (let i = 0; i <= d.lado; i++) lineas += `M${i * c} 0V${lado}M0 ${i * c}H${lado}`;
+  const leyenda = colores.map((color, i) => {
+    const fila = Math.floor(i / porFila), enFila = Math.min(porFila, colores.length - fila * porFila);
+    const x = lado / 2 + s * (2.5 * (i % porFila) - 1.25 * enFila - .1), y = lado + s * (.6 + 1.4 * fila);
+    return `<text x="${x + 1.05 * s}" y="${y + s / 2}" dy=".35em" text-anchor="end">${i + 1}</text>
+      <rect x="${x + 1.25 * s}" y="${y}" width="${s}" height="${s}" rx="${s * .15}" fill="${color}" stroke="#333" stroke-width=".3"/>`;
+  }).join('');
+  return `<g transform="translate(${x0} ${y0})">
+    <g font-size="${c * (d.formato === 'beads' ? .28 : .5)}" text-anchor="middle" fill="#777">${numeros}</g>
+    <path d="${lineas}" fill="none" stroke="#333" stroke-width=".4" stroke-linecap="square"/>
+    <g transform="scale(${c})" fill="none" stroke="#333" stroke-width="${.4 / c}">${contornos}</g>
+    <g font-size="${s * .8}" font-weight="700" fill="#222">${leyenda}</g></g>`;
+}
+const cm = mm => (mm / 10).toLocaleString('es', { maximumFractionDigits: 1 });
+function actualizarImpresion() {
+  const elegido = $('porPagina').value || '1';
+  $('porPagina').replaceChildren(...Object.keys(REPARTOS).map(n =>
+    new Option(`${n} por página · ${cm(medidasComunes($('papel').value, n).lado)} cm`, n, false, n === elegido)));
+  const casilla = medidasComunes($('papel').value, elegido).lado / Math.max(...porImprimir.map(d => d.lado));
+  const hojas = Math.ceil(porImprimir.length / elegido);
+  $('resumen').textContent = `${hojas} ${hojas === 1 ? 'página' : 'páginas'}. ` +
+    `${porImprimir.length > 1 ? 'Las casillas más pequeñas medirán' : 'Cada casilla medirá'} ${cm(casilla)} cm.`;
+}
+function prepararImpresion(lista) {
+  porImprimir = lista.filter(d => d.casillas.some(c => c !== null));
+  if (!porImprimir.length) { avisar('Los diseños elegidos están vacíos.'); return; }
+  avisar('');
+  $('campoPorPagina').hidden = lista.length === 1;
+  if (lista.length === 1) $('porPagina').value = '1';
+  actualizarImpresion();
+  $('dialogoImprimir').showModal();
+}
+$('papel').onchange = $('porPagina').onchange = actualizarImpresion;
+$('cancelarImpresion').onclick = () => $('dialogoImprimir').close();
+$('confirmarImpresion').onclick = () => {
+  const papel = $('papel').value, n = +$('porPagina').value, m = medidasComunes(papel, n);
+  const [ancho, alto] = util(papel), [w, h] = hueco(papel, n), col = REPARTOS[n][0];
+  $('pagina').textContent = `@page { size: ${PAPELES[papel].map(v => v + 'mm').join(' ')}; margin: ${MARGEN}mm; }`;
+  let hojas = '';
+  for (let i = 0; i < porImprimir.length; i += n) {
+    hojas += `<svg class="hoja" viewBox="-.3 -.3 ${ancho + .6} ${alto + .6}" font-family="system-ui, sans-serif">` +
+      porImprimir.slice(i, i + n).map((d, j) =>
+        svgFicha(d, m, j % col * (w + HUECO) + (w - m.lado) / 2, Math.floor(j / col) * (h + HUECO))).join('') + '</svg>';
+  }
+  $('impresion').innerHTML = hojas;
+  $('dialogoImprimir').close();
+  document.body.classList.add('imprimiendo');
+  print();
+};
+
+// --- Arranque ---
+for (const id of ['lado', 'ladoBase']) for (const n of LADOS) $(id).add(new Option(`${n} × ${n}`, n));
+for (let n = 2; n <= 12; n++) $('colores').add(new Option(n, n, n === 5, n === 5));
+for (const p of Object.keys(PAPELES)) $('papel').add(new Option(p));
+addEventListener('hashchange', navegar);
+migrar().catch(() => avisar('No se han podido recuperar los diseños de la versión anterior.')).then(navegar);
+</script>
+</body>
+</html>
