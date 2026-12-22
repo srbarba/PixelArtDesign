@@ -62,6 +62,10 @@
   #lado { min-height: 32px; padding: 0 2px; font-size: 16px; }
   #panelReferencia input { flex: 1; min-width: 0; }
   #tablero { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  #tablero.mover { cursor: grab; }
+  #zoom { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 8px; margin-top: 12px; }
+  #zoom button:not(#verEntero) { font-size: 24px; line-height: 1; }
+  #herramientas { grid-template-columns: repeat(5, 1fr); }
   #tablero.calco { background: #fff; }
   #tablero.calco .vacia * { fill: none; stroke: #0005; }
   #tablero.calco .vacia circle + circle { stroke: none; }
@@ -161,11 +165,17 @@
     <input type="range" id="opacidad" min="0" max="100" aria-label="Opacidad de la referencia">
   </div>
   <svg id="tablero" role="img" aria-label="Tablero de dibujo"><image id="fondo" x="0" y="0"/><g id="cuentas"></g></svg>
+  <div id="zoom">
+    <button type="button" id="alejar" aria-label="Alejar">−</button>
+    <button type="button" id="verEntero">Ver entero</button>
+    <button type="button" id="acercar" aria-label="Acercar">+</button>
+  </div>
   <div id="herramientas">
     <button type="button" data-herramienta="pincel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12 18.5 2.5a2.1 2.1 0 0 1 3 3L12 15M8 13a4 4 0 0 0-4 4c0 2-1 3-2 3 2 2 9 2 9-3a3 3 0 0 0-3-4z"/></svg>Pincel</button>
     <button type="button" data-herramienta="relleno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h13v6H4zM17 6h3v6h-9v3M9 15h4v6H9z"/></svg>Rellenar</button>
     <button type="button" data-herramienta="goma"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15 14 4l7 7-9 9H8zM8.500 9.500l7 7M12 20h9"/></svg>Goma</button>
-    <button type="button" data-herramienta="cuentagotas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-4L13 7l4 4L7 21zM11 5l8 8M15 9l3-3a2.100 2.100 0 0 0-3-3l-3 3"/></svg>Copiar color</button>
+    <button type="button" data-herramienta="cuentagotas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-4L13 7l4 4L7 21zM11 5l8 8M15 9l3-3a2.100 2.100 0 0 0-3-3l-3 3"/></svg>Copiar</button>
+    <button type="button" data-herramienta="mover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>Mover</button>
   </div>
   <div id="ajustes">
     <label>Paleta <select id="elegirPaleta"></select></label>
@@ -672,6 +682,7 @@ let herramienta = 'pincel', color = null, ultima = null;
 function abrir(d) {
   diseno = d;
   ultima = null;
+  vista = {};
   historial = { atras: [], adelante: [] };
   $('nombre').value = d.nombre;
   $('formato').value = d.formato;
@@ -700,7 +711,8 @@ function pintarCuenta(i) {
 function montarTablero() {
   const { lado, casillas } = diseno;
   $('lado').value = lado;
-  $('tablero').setAttribute('viewBox', `0 0 ${lado} ${lado}`);
+  if (vista.lado !== lado) vista = { lado, zoom: 1, x: 0, y: 0 };
+  encuadrar();
   $('fondo').setAttribute('width', lado);
   $('fondo').setAttribute('height', lado);
   $('cuentas').innerHTML = casillas.map((_, i) =>
@@ -748,6 +760,7 @@ alAnadirColor($('otroColor').querySelector('input'), (c, corregir) => {
   montarPaleta();
 }, () => guardar());
 function marcar() {
+  $('tablero').classList.toggle('mover', herramienta === 'mover');
   for (const b of $('herramientas').children) b.setAttribute('aria-pressed', b.dataset.herramienta === herramienta);
   for (const b of $('muestras').children) b.setAttribute('aria-pressed', b.dataset.color === color);
 }
@@ -773,39 +786,112 @@ function rellenar(x, y) {
     cola.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]);
   }
 }
+// --- Zoom: parte visible del tablero, con x e y en casillas ---
+const MIN_VISIBLES = 4;   // casillas por lado con el zoom al máximo
+let vista = {};
+function encuadrar() {
+  const { lado } = vista, maximo = lado / MIN_VISIBLES;
+  vista.zoom = Math.min(maximo, Math.max(1, vista.zoom));
+  const visibles = lado / vista.zoom, limitar = v => Math.min(lado - visibles, Math.max(0, v));
+  vista.x = limitar(vista.x);
+  vista.y = limitar(vista.y);
+  $('tablero').setAttribute('viewBox', `${vista.x} ${vista.y} ${visibles} ${visibles}`);
+  $('alejar').disabled = $('verEntero').disabled = vista.zoom === 1;
+  $('acercar').disabled = vista.zoom === maximo;
+}
+// Posición en el tablero visible, de 0 a 1
+function posicion({ clientX, clientY }) {
+  const r = $('tablero').getBoundingClientRect();
+  return [(clientX - r.left) / r.width, (clientY - r.top) / r.height];
+}
+// Aplica el zoom dejando bajo `hasta` lo que en la vista `v` estaba bajo `desde`
+function ampliar(v, zoom, desde, hasta = desde) {
+  const { lado } = v, z = Math.min(lado / MIN_VISIBLES, Math.max(1, zoom));
+  const eje = (origen, i) => origen + desde[i] * lado / v.zoom - hasta[i] * lado / z;
+  vista = { lado, zoom: z, x: eje(v.x, 0), y: eje(v.y, 1) };
+  encuadrar();
+}
+$('acercar').onclick = () => ampliar(vista, vista.zoom * 1.5, [.5, .5]);
+$('alejar').onclick = () => ampliar(vista, vista.zoom / 1.5, [.5, .5]);
+$('verEntero').onclick = () => ampliar(vista, 1, [.5, .5]);
+// Ctrl + rueda, que es también como llega el pellizco de un panel táctil
+$('tablero').addEventListener('wheel', e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  if (!dedos.size) ampliar(vista, vista.zoom * Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 100), posicion(e));
+}, { passive: false });
+
 function casillaDe(e) {
-  const r = $('tablero').getBoundingClientRect(), { lado } = diseno;
-  return [Math.floor((e.clientX - r.left) / r.width * lado), Math.floor((e.clientY - r.top) / r.height * lado)];
+  const [x, y] = posicion(e), visibles = vista.lado / vista.zoom;
+  return [Math.floor(vista.x + x * visibles), Math.floor(vista.y + y * visibles)];
 }
 // Une la casilla anterior con la actual para no dejar huecos al arrastrar deprisa
 function trazo([x, y]) {
-  const [x0, y0] = ultima, n = Math.max(Math.abs(x - x0), Math.abs(y - y0), 1);
+  const [x0, y0] = ultima, n = Math.max(Math.abs(x - x0), Math.abs(y - y0), 1), visibles = vista.lado / vista.zoom;
+  const seVe = (v, origen) => v + 1 > origen && v < origen + visibles;
   for (let k = 0; k <= n; k++) {
-    poner(Math.round(x0 + (x - x0) * k / n), Math.round(y0 + (y - y0) * k / n), herramienta === 'goma' ? null : color);
+    const cx = Math.round(x0 + (x - x0) * k / n), cy = Math.round(y0 + (y - y0) * k / n);
+    if (seVe(cx, vista.x) && seVe(cy, vista.y)) poner(cx, cy, herramienta === 'goma' ? null : color);
   }
   ultima = [x, y];
 }
 
+// Un dedo usa la herramienta; dos amplían y desplazan
+const dedos = new Map();
+let gesto = null, toque = null;   // gesto: { vista, centro, distancia } al empezar; toque: casilla que espera a levantar el dedo
+function medirDedos() {
+  const [a, b = a] = dedos.values();
+  return { centro: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], distancia: Math.hypot(a[0] - b[0], a[1] - b[1]) };
+}
+function anularTrazo() {
+  if (!ultima) return;
+  ultima = null;
+  antesDelTrazo.casillas.forEach((c, i) => {
+    if (diseno.casillas[i] !== c) { diseno.casillas[i] = c; pintarCuenta(i); }
+  });
+}
 $('tablero').onpointerdown = e => {
-  if (!e.isPrimary || e.button) return;
-  const [x, y] = casillaDe(e);
-  antesDelTrazo = foto();
-  if (herramienta === 'relleno') { if (color) rellenar(x, y); registrar(antesDelTrazo); return; }
-  if (herramienta === 'cuentagotas') {
-    const c = diseno.casillas[y * diseno.lado + x];
-    if (c !== null && c !== undefined) { color = c; herramienta = 'pincel'; marcar(); }
+  if (e.button) return;
+  if (e.isPrimary) { dedos.clear(); gesto = null; }
+  if (dedos.size === 2) return;
+  dedos.set(e.pointerId, posicion(e));
+  $('tablero').setPointerCapture(e.pointerId);
+  if (dedos.size === 2 || herramienta === 'mover') {
+    anularTrazo();
+    toque = null;
+    gesto = { vista: { ...vista }, ...medirDedos() };
     return;
   }
+  if (gesto) return;
+  antesDelTrazo = foto();
+  if (herramienta === 'relleno' || herramienta === 'cuentagotas') { toque = casillaDe(e); return; }
   if (herramienta === 'pincel' && !color) return;
-  $('tablero').setPointerCapture(e.pointerId);
-  ultima = [x, y];
+  ultima = casillaDe(e);
   trazo(ultima);
 };
-$('tablero').onpointermove = e => { if (ultima && e.isPrimary) trazo(casillaDe(e)); };
+$('tablero').onpointermove = e => {
+  if (!dedos.has(e.pointerId)) return;
+  dedos.set(e.pointerId, posicion(e));
+  if (gesto) {
+    // Tras un pellizco, el dedo que queda no hace nada hasta levantarlo
+    if (gesto.distancia && dedos.size < 2) return;
+    const { centro, distancia } = medirDedos();
+    ampliar(gesto.vista, gesto.vista.zoom * (gesto.distancia ? distancia / gesto.distancia : 1), gesto.centro, centro);
+  } else if (ultima) trazo(casillaDe(e));
+};
 $('tablero').onpointerup = $('tablero').onpointercancel = e => {
-  if (!ultima || !e.isPrimary) return;
-  ultima = null;
-  registrar(antesDelTrazo);
+  if (!dedos.delete(e.pointerId)) return;
+  if (gesto) { if (!dedos.size) gesto = null; return; }
+  if (ultima) { ultima = null; registrar(antesDelTrazo); }
+  if (toque && e.type === 'pointerup') {
+    const [x, y] = toque;
+    if (herramienta === 'relleno') { if (color) rellenar(x, y); registrar(antesDelTrazo); }
+    else {
+      const c = diseno.casillas[y * diseno.lado + x];
+      if (c !== null && c !== undefined) { color = c; herramienta = 'pincel'; marcar(); }
+    }
+  }
+  toque = null;
 };
 $('herramientas').onclick = e => {
   const b = e.target.closest('button');
