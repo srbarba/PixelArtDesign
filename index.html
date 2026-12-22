@@ -21,6 +21,7 @@
   .peligro { color: #a3231f; }
   .barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
   #aviso { margin: 0; padding: 10px 20px; background: #a3231f; color: #fff; }
+  #aviso.bien { background: #2c6b3f; }
 
   nav { display: grid; grid-template-columns: 1fr 1fr; max-width: 420px; margin: 16px auto 0; width: calc(100% - 40px); border-radius: 12px; overflow: hidden; background: #e4dfdc; }
   nav a { padding: 10px; color: inherit; font-weight: 600; text-align: center; text-decoration: none; }
@@ -81,6 +82,10 @@
   dialog img { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 14px; }
   .botones { display: grid; gap: 8px; }
   #impresion { display: none; }
+  @media (max-width: 560px) {
+    #vistaColeccion h1, #vistaPaletas h1, #cuenta { flex: 1 0 100%; }
+    #vistaColeccion .barra button, #vistaPaletas .barra button { flex: 1 1 auto; padding-inline: 10px; }
+  }
   @media print {
     body.imprimiendo { background: #fff; }
     body.imprimiendo > * { display: none !important; }
@@ -99,16 +104,20 @@
   <a href="#/paletas">Paletas</a>
 </nav>
 
+<input type="file" id="archivoDatos" accept=".json,application/json" hidden>
+
 <main id="vistaColeccion" hidden>
   <div class="barra">
     <h1>Mis diseños</h1>
+    <button type="button" id="importar">Importar</button>
     <button type="button" id="seleccionar">Seleccionar</button>
-    <button type="button" id="nuevo" class="principal">Nuevo diseño</button>
+    <button type="button" id="nuevo" class="principal">Nuevo</button>
   </div>
-  <p id="vacio">Aún no hay diseños. Pulsa «Nuevo diseño» para crear el primero.</p>
+  <p id="vacio">Aún no hay diseños. Pulsa «Nuevo» para crear el primero.</p>
   <ul id="lista"></ul>
   <div id="barraSeleccion" class="barra" hidden>
     <span id="cuenta" role="status"></span>
+    <button type="button" id="exportar">Exportar</button>
     <button type="button" id="eliminar" class="peligro">Eliminar</button>
     <button type="button" id="imprimirVarios" class="principal">Imprimir</button>
   </div>
@@ -117,7 +126,9 @@
 <main id="vistaPaletas" hidden>
   <div class="barra">
     <h1>Mis paletas</h1>
-    <button type="button" id="nuevaPaleta" class="principal">Nueva paleta</button>
+    <button type="button" id="importarPaletas">Importar</button>
+    <button type="button" id="exportarPaletas">Exportar</button>
+    <button type="button" id="nuevaPaleta" class="principal">Nueva</button>
   </div>
   <p id="sinPaletas">Aún no hay paletas. Crea una con los colores que tengas en casa.</p>
   <ul id="listaPaletas"></ul>
@@ -351,9 +362,10 @@ function numerarDibujo(casillas) {
   const colores = [...new Set(casillas.filter(c => c !== null))];
   return numerar(casillas.map(c => c === null ? null : colores.indexOf(c)), colores);
 }
-function avisar(texto) {
+function avisar(texto, exito = false) {
   $('aviso').textContent = texto;
   $('aviso').hidden = !texto;
+  $('aviso').classList.toggle('bien', exito);
 }
 
 // --- Almacén (IndexedDB) ---
@@ -458,6 +470,7 @@ function alAnadirColor(input, poner, terminar) {
 let paletaAbierta = null;
 function pintarPaletas() {
   $('sinPaletas').hidden = paletas.length > 0;
+  $('exportarPaletas').hidden = !paletas.length;
   $('listaPaletas').replaceChildren(...paletas.map(p => {
     const li = document.createElement('li');
     li.innerHTML = `<a href="#/paletas/${p.id}"><span></span><div>${p.colores.map(c => `<i style="background:${c}"></i>`).join('')}</div></a>`;
@@ -540,7 +553,7 @@ function pintarColeccion() {
 }
 function marcarSeleccion() {
   $('seleccionar').textContent = seleccion ? 'Cancelar' : 'Seleccionar';
-  $('nuevo').hidden = !!seleccion;
+  $('nuevo').hidden = $('importar').hidden = !!seleccion;
   $('barraSeleccion').hidden = !seleccion;
   [...$('lista').children].forEach((li, i) => {
     if (seleccion) li.firstChild.setAttribute('aria-pressed', seleccion.has(disenos[i].id));
@@ -549,7 +562,7 @@ function marcarSeleccion() {
   if (!seleccion) return;
   const n = seleccion.size;
   $('cuenta').textContent = n === 1 ? '1 elegido' : `${n} elegidos`;
-  $('eliminar').disabled = $('imprimirVarios').disabled = !n;
+  $('exportar').disabled = $('eliminar').disabled = $('imprimirVarios').disabled = !n;
 }
 // Un elemento de la matriz, en coordenadas de casilla: contorno y, en los beads, agujero
 function elemento(formato, x, y, atrFuera = '', atrDentro = '') {
@@ -570,6 +583,86 @@ $('eliminar').onclick = async () => {
   if (!confirm(n === 1 ? '¿Eliminar el diseño elegido?' : `¿Eliminar los ${n} diseños elegidos?`)) return;
   try { await borrar([...seleccion]); } catch { avisar('No se han podido eliminar.'); }
   await mostrarColeccion();
+};
+
+// --- Exportar e importar: un archivo JSON { app, version, disenos, paletas } ---
+function descargar(disenos, paletas) {
+  const datos = JSON.stringify({ app: 'pixel-colorear', version: 1, disenos, paletas });
+  const url = URL.createObjectURL(new Blob([datos], { type: 'application/json' })), a = document.createElement('a');
+  const hoy = new Date(), dos = n => String(n).padStart(2, '0');
+  a.href = url;
+  a.download = `${disenos.length ? 'disenos' : 'paletas'}-${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}-${dos(hoy.getDate())}.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+// Copian solo los campos conocidos y fallan si algo no es válido: el archivo puede venir de cualquier sitio
+function exigir(condicion) { if (!condicion) throw new Error('Archivo no válido'); }
+const esColor = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+function validarPaleta({ nombre, colores }) {
+  exigir(typeof nombre === 'string' && Array.isArray(colores) && colores.every(esColor));
+  return { nombre: nombre.slice(0, 40), colores };
+}
+function validarDiseno({ nombre, lado, casillas, referencia, paleta, extras, formato }) {
+  exigir(typeof nombre === 'string' && LADOS.includes(lado) && ['pixeles', 'beads', 'circulos'].includes(formato));
+  exigir(Array.isArray(casillas) && casillas.length === lado * lado && casillas.every(c => c === null || esColor(c)));
+  exigir(Array.isArray(extras) && extras.every(esColor));
+  if (referencia) {
+    const { datos, opacidad, visible } = referencia;
+    exigir(typeof datos === 'string' && datos.startsWith('data:image/') && Number.isFinite(opacidad));
+    referencia = { datos, opacidad, visible: !!visible };
+  }
+  return { nombre: nombre.slice(0, 40), lado, casillas, referencia: referencia || null, paleta: paleta || null, extras, formato };
+}
+// No sobrescribe nada: lo que ya está igual se omite y lo que choca con otro distinto entra como copia
+async function importar(texto) {
+  const datos = JSON.parse(texto);
+  exigir(datos && datos.app === 'pixel-colorear' && datos.version === 1 && Array.isArray(datos.disenos) && Array.isArray(datos.paletas));
+  const nuevos = { paletas: [], disenos: [] };
+  let repetidos = 0;
+  const incorporar = (tipo, existentes, validar) => {
+    const ids = new Set(existentes.map(e => e.id)), porContenido = new Map(existentes.map(e => [JSON.stringify(validar(e)), e.id]));
+    return original => {
+      const limpio = validar(original), clave = JSON.stringify(limpio);
+      if (porContenido.has(clave)) { repetidos++; return porContenido.get(clave); }
+      const id = /^[a-z0-9]+$/.test(original.id) && !ids.has(original.id) ? original.id : crearId();
+      ids.add(id);
+      porContenido.set(clave, id);
+      nuevos[tipo].push(tipo === 'disenos' ? { ...limpio, id, modificado: +original.modificado || Date.now() } : { ...limpio, id });
+      return id;
+    };
+  };
+  const ponerPaleta = incorporar('paletas', await leerPaletas(), validarPaleta), idPaleta = new Map();
+  for (const p of datos.paletas) idPaleta.set(p.id, ponerPaleta(p));
+  const repetidas = repetidos;
+  repetidos = 0;
+  const ponerDiseno = incorporar('disenos', await leerTodos(), validarDiseno);
+  for (const d of datos.disenos) ponerDiseno({ ...completar(d), paleta: idPaleta.get(d.paleta) || null });
+  const t = (await bd).transaction(['disenos', 'paletas'], 'readwrite');
+  for (const tipo in nuevos) for (const e of nuevos[tipo]) t.objectStore(tipo).put(e);
+  await new Promise((bien, mal) => { t.oncomplete = bien; t.onerror = t.onabort = () => mal(t.error); });
+  const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`, ya = datos.disenos.length ? repetidos : repetidas;
+  return 'Importado: ' + (datos.disenos.length ? contar(nuevos.disenos.length, 'diseño', 'diseños') + ' y ' : '') +
+    contar(nuevos.paletas.length, 'paleta', 'paletas') + '.' + (ya ? ` ${ya} ya ${ya === 1 ? 'estaba' : 'estaban'}.` : '');
+}
+$('exportar').onclick = () => {
+  const elegidos = disenos.filter(d => seleccion.has(d.id));
+  descargar(elegidos, paletas.filter(p => elegidos.some(d => d.paleta === p.id)));
+};
+$('exportarPaletas').onclick = () => descargar([], paletas);
+$('importar').onclick = $('importarPaletas').onclick = () => $('archivoDatos').click();
+$('archivoDatos').onchange = async () => {
+  const [archivo] = $('archivoDatos').files;
+  if (!archivo) return;
+  try {
+    const resultado = await importar(await archivo.text());
+    await navegar();
+    avisar(resultado, true);
+  } catch {
+    avisar('No se ha podido importar. Elige un archivo exportado desde esta web.');
+  }
+  $('archivoDatos').value = '';
 };
 
 // --- Editor ---
@@ -938,7 +1031,7 @@ $('confirmarImpresion').onclick = () => {
 for (const id of ['lado', 'ladoBase']) for (const n of LADOS) $(id).add(new Option(`${n} × ${n}`, n));
 for (let n = 2; n <= 12; n++) $('colores').add(new Option(n, n, n === 5, n === 5));
 for (const p of Object.keys(PAPELES)) $('papel').add(new Option(p));
-addEventListener('hashchange', navegar);
+addEventListener('hashchange', () => { avisar(''); navegar(); });
 migrar().catch(() => avisar('No se han podido recuperar los diseños de la versión anterior.')).then(navegar);
 </script>
 </body>
